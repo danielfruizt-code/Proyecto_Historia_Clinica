@@ -1,0 +1,263 @@
+{
+  "name": "OCR PDF con Mistral",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const path = $json.path;\nconst ext = path.split('.').pop().toLowerCase();\nreturn [{ json: { path, extension: ext } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        1648
+      ],
+      "id": "8a4e56bb-7b37-4349-9240-4037ad2c8ce8",
+      "name": "Obtener extensión1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.extension }}",
+                    "rightValue": "png",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "png"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.extension }}",
+                    "rightValue": "pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "pdf"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        64,
+        1648
+      ],
+      "id": "adc2d3fb-37e4-4e12-9fd4-b59348792fe6",
+      "name": "Switch PNG/PDF1"
+    },
+    {
+      "parameters": {
+        "command": "=tesseract \"{{ $json.path }}\" stdout -l spa "
+      },
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        336,
+        1536
+      ],
+      "id": "b226c5f8-8628-4298-a8fc-e9a3b6f82bd4",
+      "name": "Tesseract OCR PNG1"
+    },
+    {
+      "parameters": {
+        "triggerOn": "folder",
+        "path": "C:\\Users\\Ecci2\\Downloads\\HistoriaClinicaNew\\cargaHistoriasClinicas",
+        "events": [
+          "add"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        1648
+      ],
+      "id": "26f04923-2e9e-4443-ab40-d6e9e400f2f9",
+      "name": "Local File Trigger"
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://127.0.0.1:8000/procesar",
+        "allowUnauthorizedCerts": true,
+        "options": {},
+        "bodyParametersUi": {
+          "parameter": [
+            {
+              "name": "=text",
+              "value": "={{ $json.stdout || $json.text }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        656,
+        1648
+      ],
+      "id": "e0a31ca0-6d8d-4057-bebf-d3d91393ae50",
+      "name": "API Python - Extraer Datos"
+    },
+    {
+      "parameters": {
+        "table": {
+          "value": "pacientes",
+          "mode": "name"
+        },
+        "columns": "id,nombre,edad,diagnostico,fechaConsulta,direccion,telefono,observaciones",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 1,
+      "position": [
+        864,
+        1648
+      ],
+      "id": "b2198793-61eb-4109-bdac-4b218cc8b94f",
+      "name": "MySQL - Guardar",
+      "credentials": {
+        "mySql": {
+          "id": "d8KT4oc8ugWD84Np",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://127.0.0.1:8000/ocr_pdf",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={ \"ruta_pdf\": $json.path }"
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        320,
+        1824
+      ],
+      "id": "42933fc8-c27e-428a-afcd-f387fb03eeda",
+      "name": "API Python - OCR PDF"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Obtener extensión1": {
+      "main": [
+        [
+          {
+            "node": "Switch PNG/PDF1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch PNG/PDF1": {
+      "main": [
+        [
+          {
+            "node": "Tesseract OCR PNG1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "API Python - OCR PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tesseract OCR PNG1": {
+      "main": [
+        [
+          {
+            "node": "API Python - Extraer Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local File Trigger": {
+      "main": [
+        [
+          {
+            "node": "Obtener extensión1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Python - Extraer Datos": {
+      "main": [
+        [
+          {
+            "node": "MySQL - Guardar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Python - OCR PDF": {
+      "main": [
+        [
+          {
+            "node": "API Python - Extraer Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "32eb8e57-29e0-4c6b-9a06-ef55f8b26f19",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1e382ab64bfe2d5a1ccff769d53efa54df35f3279ea8a193027b270cf499a989"
+  },
+  "id": "s95tQsIJmuuunP2i",
+  "tags": []
+}

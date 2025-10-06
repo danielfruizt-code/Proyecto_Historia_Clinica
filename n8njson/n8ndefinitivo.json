@@ -1,0 +1,128 @@
+{
+  "name": "Trabajo historia clinica - Auto",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "C:\\HistoriasClinicas",
+        "options": {
+          "binaryData": true
+        }
+      },
+      "id": "trigger_file",
+      "name": "File Trigger - Historias Clinicas",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [100, 300]
+    },
+    {
+      "parameters": {
+        "command": "tesseract {{ $binary.data.filePath }} stdout -l spa"
+      },
+      "id": "tesseract_ocr",
+      "name": "Ejecutar Tesseract OCR",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [350, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "return {text: $input.first().json.stdout };"
+      },
+      "id": "code_js",
+      "name": "Extraer texto OCR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://127.0.0.1:8000/procesar",
+        "allowUnauthorizedCerts": true,
+        "bodyParametersUi": {
+          "parameter": [
+            {
+              "name": "=text",
+              "value": "={{ $json.text }}"
+            }
+          ]
+        }
+      },
+      "id": "api_python",
+      "name": "API Python - Extraer Datos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "table": {
+          "value": "pacientes",
+          "mode": "name"
+        },
+        "columns": "id,nombre,edad,diagnostico,fechaConsulta,direccion,telefono,observaciones"
+      },
+      "id": "mysql_guardar",
+      "name": "MySQL - Guardar",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 1,
+      "position": [1100, 300],
+      "credentials": {
+        "mySql": {
+          "id": "d8KT4oc8ugWD84Np",
+          "name": "MySQL account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "trigger_file": {
+      "main": [
+        [
+          {
+            "node": "Ejecutar Tesseract OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "tesseract_ocr": {
+      "main": [
+        [
+          {
+            "node": "Extraer texto OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "code_js": {
+      "main": [
+        [
+          {
+            "node": "API Python - Extraer Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "api_python": {
+      "main": [
+        [
+          {
+            "node": "MySQL - Guardar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  ],
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
